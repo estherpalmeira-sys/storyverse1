@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="StoryVerse">
+  <title>StoryVerse — Mobile</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --panel: #16161b;
+      --card: #1e1e26;
+      --border: #2a2a35;
+      --accent: #e11d48;
+      --text: #f4f4f6;
+      --muted: #a1a1aa;
+      --safe-top: env(safe-area-inset-top, 16px);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; overflow: hidden; }
+    .sidebar { width: 280px; background: var(--panel); border-right: 1px solid var(--border); padding: calc(var(--safe-top) + 12px) 14px var(--safe-bottom); display: flex; flex-direction: column; gap: 12px; z-index: 100; transition: transform 0.28s ease; }
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); z-index: 90; }
+    .overlay.active { display: block; }
+    .app-main { flex: 1; min-width: 0; height: 100dvh; display: flex; flex-direction: column; }
+    .topbar { background: rgba(22, 22, 27, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: calc(var(--safe-top) + 8px) 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+    .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .icon-btn, .pill-btn, .primary-btn, .secondary-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .icon-btn { width: 36px; height: 36px; display: none; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .story-meta { flex: 1; min-width: 0; }
+    .story-meta h2 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .story-meta small { color: var(--muted); font-size: 11px; }
+    .voice-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .voice-select { max-width: 115px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+    .pill-btn { padding: 6px 10px; font-size: 12px; }
+    .pill-btn.active { border-color: var(--accent); background: rgba(225, 29, 72, 0.18); color: #fecdd3; }
+    .actions-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .actions-strip::-webkit-scrollbar { display: none; }
+    .chat-feed { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .bubble { max-width: 88%; padding: 12px 14px; border-radius: 16px; font-size: 15px; line-height: 1.5; }
+    .bubble.ai { background: var(--card); align-self: flex-start; border-bottom-left-radius: 4px; }
+    .bubble.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .composer { background: var(--panel); border-top: 1px solid var(--border); padding: 8px 10px calc(var(--safe-bottom) + 8px); display: flex; flex-direction: column; gap: 8px; }
+    .composer-main { display: flex; align-items: flex-end; gap: 8px; }
+    #promptInput { flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 18px; padding: 10px 14px; font-size: 16px; max-height: 120px; resize: none; outline: none; }
+    .primary-btn { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 10px 14px; }
+    .secondary-btn { padding: 8px 12px; font-size: 12px; }
+    .composer-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    @media (max-width: 768px) {
+      .sidebar { position: fixed; top: 0; bottom: 0; left: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .icon-btn { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay" id="overlay" onclick="toggleDrawer(true)"></div>
+  <aside class="sidebar" id="sidebar">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <strong style="color:var(--accent);font-size:18px;">● StoryVerse</strong>
+      <button class="pill-btn" onclick="toggleDrawer(true)">✕</button>
+    </div>
+    <button class="primary-btn" id="btnNewStory">+ Criar Personagem / Cenário</button>
+    <div id="storyList" style="display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1;"></div>
+  </aside>
+
+  <section class="app-main">
+    <header class="topbar">
+      <div class="topbar-row">
+        <button class="icon-btn" onclick="toggleDrawer()">☰</button>
+        <div class="story-meta">
+          <h2 id="storyTitle">meu novo chefe</h2>
+          <small id="storySubtitle">História interativa</small>
+        </div>
+        <div class="voice-controls">
+          <select id="voiceSelect" class="voice-select" title="Selecionar voz">
+            <option value="">Voz padrão</option>
+          </select>
+          <button class="pill-btn" id="btnAutoVoice">Auto-Voz</button>
+          <button class="pill-btn" id="btnSpeakTurn">Ouvir turno</button>
+        </div>
+      </div>
+      <div class="actions-strip">
+        <button class="pill-btn" id="btnEditScenario">Editar Cenário</button>
+        <button class="pill-btn" id="btnUndoTurn">Desfazer Turno</button>
+        <button class="pill-btn" id="btnExportTxt">Exportar (.txt)</button>
+        <button class="pill-btn" id="btnRestartStory">Reiniciar</button>
+      </div>
+    </header>
+
+    <div class="chat-feed" id="chatFeed"></div>
+
+    <footer class="composer">
+      <div class="composer-main">
+        <input type="file" id="photoInput" accept="image/*" hidden>
+        <button class="secondary-btn" id="btnPhoto">📷 Foto</button>
+        <textarea id="promptInput" rows="1" placeholder="Escreva sua *ação* ou fala..."></textarea>
+        <button class="primary-btn" id="btnSend">Enviar</button>
+      </div>
+      <div class="composer-sub">
+        <span id="photoStatus" style="font-size:12px;color:var(--muted);"></span>
+        <button class="secondary-btn" id="btnRegenerate">↻ Gerar outra resposta</button>
+      </div>
+    </footer>
+  </section>
+
+  <script>
+    const STORAGE_KEY = 'storyverse_iphone_state_v1';
+    const GEMINI_API_KEY = ''; // Cole sua chave da API Gemini aqui se quiser respostas reais de IA
+    const GEMINI_MODEL = 'gemini-2.5-flash';
+
+    const defaultState = {
+      currentStoryId: 'chefe',
+      autoVoice: false,
+      stories: [
+        {
+          id: 'chefe',
+          title: 'meu novo chefe',
+          subtitle: 'História interativa',
+          systemPrompt: 'Você é Alexander Cross em um roleplay interativo em português do Brasil. Escreva ações entre *asteriscos* e falas normalmente, mantendo tensão, postura executiva e continuidade com Liana.',
+          messages: [
+            { role: 'ai', text: '*Alexander mantém a mão casualmente na curva inferior das suas costas, guiando-a para dentro do ambiente sofisticado do escritório no último andar.* "Chegou na hora certa. Temos muito o que alinhar antes da reunião."' }
+          ]
+        },
+        {
+          id: 'melhor-amigo',
+          title: 'o melhor amigo do meu irmão',
+          subtitle: 'História interativa',
+          systemPrompt: 'Você conduz um roleplay interativo de drama e romance em português do Brasil. Use *asteriscos* para ações e aspas ou texto normal para falas.',
+          messages: [
+            { role: 'ai', text: '*Ele encosta no batente da porta com um sorriso de canto, girando as chaves no dedo.* "Seu irmão disse que você ia precisar de ajuda hoje. Não esperava que fosse comigo."' }
+          ]
+        },
+        {
+          id: 'mafia',
+          title: 'Mafia brothers',
+          subtitle: 'História interativa',
+          systemPrompt: 'Você conduz um roleplay intenso em português do Brasil. Use *asteriscos* para ações e mantenha a atmosfera da história.',
+          messages: [
+            { role: 'ai', text: '*A chuva bate contra os vidros escuros enquanto o silêncio da sala pesa.* "Você sabe as regras dessa casa, mas decidiu cruzar a linha mesmo assim."' }
+          ]
+        },
+        {
+          id: 'levon',
+          title: 'Levon Adler',
+          subtitle: 'Romance com cantor famoso',
+          systemPrompt: 'Você interpreta ou conduz cenas com Levon Adler em português do Brasil. Use *asteriscos* para ações.',
+          messages: [
+            { role: 'ai', text: '*Os bastidores ainda ecoam com os últimos acordes do show; Levon afrouxa o colarinho e olha diretamente para você.* "A multidão lá fora quer o astro. Aqui dentro, eu só quero saber o que você achou."' }
+          ]
+        }
+      ]
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.stories) && parsed.stories.length > 0) return parsed;
+        }
+      } catch (err) {
+        console.warn('Falha ao ler localStorage:', err);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.warn('Falha ao salvar no localStorage:', err);
+      }
+    }
+
+    function getCurrentStory() {
+      return appState.stories.find(s => s.id === appState.currentStoryId) || appState.stories[0];
+    }
+
+    function formatRoleplayText(rawText) {
+      const escaped = String(rawText || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped.replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+    }
+
+    function toggleDrawer(forceClose = false) {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('overlay');
+      if (!sb || !ov) return;
+      if (forceClose) {
+        sb.classList.remove('open');
+        ov.classList.remove('active');
+      } else {
+        sb.classList.toggle('open');
+        ov.classList.toggle('active');
+      }
+    }
+
+    function renderStoriesList() {
+      const listContainer = document.getElementById('storyList');
+      if (!listContainer) return;
+      const current = getCurrentStory();
+      listContainer.innerHTML = '';
+      appState.stories.forEach(story => {
+        const isActive = story.id === current.id;
+        const item = document.createElement('div');
+        item.style.cssText = `background:${isActive ? '#27272a' : 'transparent'};padding:12px;border-radius:12px;cursor:pointer;`;
+        item.innerHTML = `<strong>${story.title}</strong><div style="font-size:12px;color:var(--muted);">${story.subtitle}</div>`;
+        item.addEventListener('click', () => {
+          appState.currentStoryId = story.id;
+          saveState();
+          renderAll();
+          toggleDrawer(true);
+        });
+        listContainer.appendChild(item);
+      });
+    }
+
+    function renderHeader() {
+      const story = getCurrentStory();
+      document.getElementById('storyTitle').textContent = story.title;
+      document.getElementById('storySubtitle').textContent = story.subtitle || 'História interativa';
+      const autoBtn = document.getElementById('btnAutoVoice');
+      if (autoBtn) autoBtn.classList.toggle('active', !!appState.autoVoice);
+    }
+
+    function renderMessages() {
+      const chatFeed = document.getElementById('chatFeed');
+      if (!chatFeed) return;
+      const story = getCurrentStory();
+      chatFeed.innerHTML = '';
+      story.messages.forEach(msg => {
+        const bubble = document.createElement('div');
+        bubble.className = `bubble ${msg.role === 'user' ? 'user' : 'ai'}`;
+        bubble.innerHTML = formatRoleplayText(msg.text);
+        chatFeed.appendChild(bubble);
+      });
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+
+    function renderAll() {
+      renderStoriesList();
+      renderHeader();
+      renderMessages();
+    }
+
+    async function generateAIReply(story, userText) {
+      if (GEMINI_API_KEY) {
+        const contents = story.messages.map(m => ({
+          role: m.role === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }]
+        }));
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: story.systemPrompt || 'Você é um parceiro de roleplay em português do Brasil.' }] },
+            contents
+          })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) return text.trim();
+        }
+      }
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return `*A cena continua em "${story.title}" após você dizer:* "${userText}" — *o clima muda e a história avança.*`;
+    }
+
+    async function enviarMensagem() {
+      const textarea = document.getElementById('promptInput');
+      const sendBtn = document.getElementById('btnSend');
+      const texto = textarea.value.trim();
+      if (!texto) return;
+
+      const story = getCurrentStory();
+      story.messages.push({ role: 'user', text: texto });
+      saveState();
+      renderMessages();
+      textarea.value = '';
+      textarea.style.height = 'auto';
+      sendBtn.disabled = true;
+
+      try {
+        const aiReply = await generateAIReply(story, texto);
+        story.messages.push({ role: 'ai', text: aiReply });
+        saveState();
+        renderMessages();
+        if (appState.autoVoice) falarUltimaResposta();
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    async function regenerarResposta() {
+      const story = getCurrentStory();
+      if (story.messages.length <= 1) return;
+      if (story.messages[story.messages.length - 1].role === 'ai') {
+        story.messages.pop();
+      }
+      const lastUser = [...story.messages].reverse().find(m => m.role === 'user');
+      if (!lastUser) return;
+      renderMessages();
+      const aiReply = await generateAIReply(story, lastUser.text);
+      story.messages.push({ role: 'ai', text: aiReply });
+      saveState();
+      renderMessages();
+      if (appState.autoVoice) falarUltimaResposta();
+    }
+
+    function criarNovoCenario() {
+      const title = prompt('Nome do personagem ou cenário:');
+      if (!title || !title.trim()) return;
+      const subtitle = prompt('Subtítulo ou tipo de história:', 'História interativa') || 'História interativa';
+      const opening = prompt('Cena inicial (opcional):', `*A cena começa em "${title.trim()}".* "Pronta para começar?"`) || `*A cena começa em "${title.trim()}".*`;
+      const newStory = {
+        id: 'story_' + Date.now(),
+        title: title.trim(),
+        subtitle: subtitle.trim(),
+        systemPrompt: `Você conduz um roleplay interativo em português do Brasil para "${title.trim()}" (${subtitle.trim()}). Use *asteriscos* para ações.`,
+        messages: [{ role: 'ai', text: opening.trim() }]
+      };
+      appState.stories.unshift(newStory);
+      appState.currentStoryId = newStory.id;
+      saveState();
+      renderAll();
+      toggleDrawer(true);
+    }
+
+    function editarCenarioAtual() {
+      const story = getCurrentStory();
+      const novoTitulo = prompt('Título da história:', story.title);
+      if (novoTitulo && novoTitulo.trim()) story.title = novoTitulo.trim();
+      const novoPrompt = prompt('Instrução / personalidade do personagem:', story.systemPrompt || '');
+      if (novoPrompt !== null) story.systemPrompt = novoPrompt.trim();
+      saveState();
+      renderAll();
+    }
+
+    function desfazerTurno() {
+      const story = getCurrentStory();
+      if (story.messages.length <= 1) return;
+      const lastMsg = story.messages[story.messages.length - 1];
+      story.messages.pop();
+      if (lastMsg.role === 'ai' && story.messages.length > 1 && story.messages[story.messages.length - 1].role === 'user') {
+        story.messages.pop();
+      }
+      saveState();
+      renderMessages();
+    }
+
+    function reiniciarHistoria() {
+      const story = getCurrentStory();
+      if (!story || story.messages.length <= 1) return;
+      if (!confirm(`Reiniciar "${story.title}" mantendo apenas a cena inicial?`)) return;
+      story.messages = [story.messages[0]];
+      saveState();
+      renderMessages();
+    }
+
+    function exportarHistoriaTxt() {
+      const story = getCurrentStory();
+      const linhas = [
+        `StoryVerse — ${story.title}`,
+        `Categoria: ${story.subtitle}`,
+        '----------------------------------------',
+        ...story.messages.map(m => `${m.role === 'user' ? 'Você' : story.title}:\n${m.text}\n`)
+      ];
+      const blob = new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${story.title.toLowerCase().replace(/[^a-z0-9]+/gi, '_')}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function carregarVozes() {
+      if (!('speechSynthesis' in window)) return;
+      const select = document.getElementById('voiceSelect');
+      const voices = window.speechSynthesis.getVoices();
+      const ptVoices = voices.filter(v => v.lang.toLowerCase().includes('pt'));
+      const lista = ptVoices.length ? ptVoices : voices;
+      select.innerHTML = '<option value="">Voz padrão</option>';
+      lista.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.name;
+        opt.textContent = v.name;
+        select.appendChild(opt);
+      });
+    }
+
+    function falarUltimaResposta() {
+      if (!('speechSynthesis' in window)) return;
+      const story = getCurrentStory();
+      const lastAi = [...story.messages].reverse().find(m => m.role === 'ai');
+      if (!lastAi) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(lastAi.text.replace(/\*/g, ''));
+      utterance.lang = 'pt-BR';
+      const selectedVoiceName = document.getElementById('voiceSelect').value;
+      if (selectedVoiceName) {
+        const match = window.speechSynthesis.getVoices().find(v => v.name === selectedVoiceName);
+        if (match) utterance.voice = match;
+      }
+      window.speechSynthesis.speak(utterance);
+    }
+
+    const inputEl = document.getElementById('promptInput');
+    inputEl.addEventListener('input', () => {
+      inputEl.style.height = 'auto';
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+    });
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        enviarMensagem();
+      }
+    });
+
+    document.getElementById('btnSend').addEventListener('click', enviarMensagem);
+    document.getElementById('btnNewStory').addEventListener('click', criarNovoCenario);
+    document.getElementById('btnEditScenario').addEventListener('click', editarCenarioAtual);
+    document.getElementById('btnUndoTurn').addEventListener('click', desfazerTurno);
+    document.getElementById('btnExportTxt').addEventListener('click', exportarHistoriaTxt);
+    document.getElementById('btnRestartStory').addEventListener('click', reiniciarHistoria);
+    document.getElementById('btnSpeakTurn').addEventListener('click', falarUltimaResposta);
+    document.getElementById('btnRegenerate').addEventListener('click', regenerarResposta);
+    document.getElementById('btnAutoVoice').addEventListener('click', () => {
+      appState.autoVoice = !appState.autoVoice;
+      saveState();
+      renderHeader();
+    });
+
+    document.getElementById('btnPhoto').addEventListener('click', () => document.getElementById('photoInput').click());
+    document.getElementById('photoInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      document.getElementById('photoStatus').textContent = file ? `Foto: ${file.name}` : '';
+    });
+
+    if ('speechSynthesis' in window) {
+      carregarVozes();
+      window.speechSynthesis.onvoiceschanged = carregarVozes;
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
